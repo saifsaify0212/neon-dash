@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Neon Dash — Arcade Game</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090d1c;color:#f3f6ff;font-family:system-ui,Segoe UI,Arial;display:grid;place-items:center;min-height:100vh}
+.wrap{width:min(960px,100%);padding:14px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.logo{font-size:clamp(22px,4vw,34px);font-weight:1000;letter-spacing:1px}.logo span{color:#55f3d0}.stats{display:flex;gap:10px}.pill{background:#17213b;border:1px solid #29395e;border-radius:12px;padding:8px 13px;font-weight:800}canvas{display:block;width:100%;aspect-ratio:16/9;background:#101832;border:2px solid #26375e;border-radius:16px;box-shadow:0 0 40px #182c60;touch-action:none}.bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;color:#a9b9d8;font-size:13px}button{border:0;border-radius:10px;background:#55f3d0;color:#071521;padding:11px 16px;font-weight:900;cursor:pointer}button:hover{filter:brightness(1.1)}.overlay{position:fixed;inset:0;background:#050817cc;display:grid;place-items:center;padding:20px}.panel{background:#17213b;border:1px solid #354773;border-radius:20px;padding:28px;text-align:center;max-width:440px;box-shadow:0 20px 70px #0008}.panel h1{font-size:38px;margin:0 0 8px}.panel p{color:#b8c6e2;line-height:1.5}.panel button{font-size:17px}.hide{display:none}.mobile{display:none;gap:12px;justify-content:center;margin-top:12px}.mobile button{width:90px;font-size:20px;background:#253658;color:white}@media(max-width:650px){.mobile{display:flex}.bottom .help{display:none}}
+</style></head><body><div class="wrap">
+<div class="top"><div class="logo">⚡ NEON <span>DASH</span></div><div class="stats"><div class="pill">SCORE <span id="score">0</span></div><div class="pill">BEST <span id="best">0</span></div><div class="pill">❤️ <span id="lives">3</span></div></div></div>
+<canvas id="game" width="960" height="540"></canvas>
+<div class="mobile"><button id="left">◀</button><button id="jump">⬆ JUMP</button><button id="right">▶</button></div>
+<div class="bottom"><span class="help">Move: ← → or A/D • Jump: Space / ↑ • Double jump! • Collect stars, dodge bots</span><span>Endless run • Speed increases as you survive</span><button id="pause">⏸ Pause</button></div>
+</div>
+<div class="overlay" id="start"><div class="panel"><h1>⚡ NEON DASH</h1><p>Run through a glowing neon world! Leap over obstacles, dodge the bots, and grab stars. You have 3 hearts and a double jump.</p><button id="startBtn">LET'S PLAY!</button><p style="font-size:12px">Keyboard or touch controls • No downloads or accounts needed</p></div></div>
+<div class="overlay hide" id="end"><div class="panel"><h1>GAME OVER</h1><p>Your score: <b id="finalScore">0</b></p><p id="message">Ready for another run?</p><button id="again">PLAY AGAIN</button></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),g=c.getContext('2d'),W=960,H=540;
+let running=false,paused=false,score=0,best=+(localStorage.neondashbest||0),lives=3,frame=0,speed=5,player={x:160,y:390,w:38,h:54,vy:0,jumps:0},ground=450,obstacles=[],stars=[],particles=[],keys={},lastSpawn=0,invuln=0;
+const $=id=>document.getElementById(id);$('best').textContent=best;
+function reset(){score=0;lives=3;frame=0;speed=5;obstacles=[];stars=[];particles=[];player.y=ground-player.h;player.vy=0;player.jumps=0;invuln=0;lastSpawn=0;running=true;paused=false;$('score').textContent=0;$('lives').textContent=3;$('start').classList.add('hide');$('end').classList.add('hide')}
+function jump(){if(!running||paused)return;if(player.jumps<2){player.vy=player.jumps===0?-15:-12;player.jumps++;burst(player.x+player.w/2,player.y+player.h,'#55f3d0',8)}}
+function burst(x,y,col,n){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*7,vy:(Math.random()-.8)*7,life:25,col})}
+function spawn(){let r=Math.random();if(r<.55){let h=35+Math.random()*35;obstacles.push({x:W+30,y:ground-h,w:30+Math.random()*25,h,type:'block'})}else if(r<.78){obstacles.push({x:W+30,y:ground-82,w:38,h:38,type:'bot',phase:Math.random()*6})}else{for(let i=0;i<3;i++)stars.push({x:W+30+i*42,y:ground-100-Math.sin(i/2)*35,r:11,got:false})}}
+function collide(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function update(){if(!running||paused)return;frame++;speed=Math.min(12,5+frame/1600);score+=.12;player.vy+=.7;player.y+=player.vy;if(player.y+player.h>=ground){player.y=ground-player.h;player.vy=0;player.jumps=0}
+if(frame-lastSpawn>Math.max(48,100-speed*4)){spawn();lastSpawn=frame}
+obstacles.forEach(o=>o.x-=speed);stars.forEach(s=>s.x-=speed);obstacles=obstacles.filter(o=>o.x+o.w>-20);stars=stars.filter(s=>s.x>-20&&!s.got);
+if(invuln>0)invuln--;for(let o of obstacles){if(collide(player,o)&&invuln===0){lives--;invuln=90;burst(player.x,player.y,'#ff557c',18);$('lives').textContent=lives;if(lives<=0){running=false;best=Math.max(best,Math.floor(score));localStorage.neondashbest=best;$('best').textContent=best;$('finalScore').textContent=Math.floor(score);$('end').classList.remove('hide')}}}
+for(let s of stars){if(Math.hypot(player.x+player.w/2-s.x,player.y+player.h/2-s.y)<35){s.got=true;score+=10;burst(s.x,s.y,'#ffe66d',14)}}
+particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.18;p.life--});particles=particles.filter(p=>p.life>0);$('score').textContent=Math.floor(score)}
+function draw(){g.clearRect(0,0,W,H);let grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#111b3d');grd.addColorStop(1,'#172544');g.fillStyle=grd;g.fillRect(0,0,W,H);
+// distant glowing city
+for(let i=0;i<18;i++){let x=((i*67-frame*speed*.15)%1100+1100)%1100-70,h=50+(i*29)%130;g.fillStyle=i%2?'#1c2d50':'#202947';g.fillRect(x,ground-h,42,h);g.fillStyle='#4b83c655';for(let yy=ground-h+10;yy<ground-8;yy+=17)g.fillRect(x+8,yy,5,6)}
+g.fillStyle='#263c65';g.fillRect(0,ground,W,H-ground);g.fillStyle='#55f3d0';g.fillRect(0,ground,W,4);g.strokeStyle='#41618c';g.lineWidth=2;for(let x=-(frame*speed)%60;x<W;x+=60){g.beginPath();g.moveTo(x,ground+25);g.lineTo(x-25, H);g.stroke()}
+// obstacles
+for(let o of obstacles){if(o.type==='bot'){g.fillStyle='#ff557c';roundRect(o.x,o.y,o.w,o.h,9);g.fill();g.fillStyle='#fff';g.fillRect(o.x+7,o.y+10,7,7);g.fillRect(o.x+24,o.y+10,7,7);g.fillStyle='#30152b';g.fillRect(o.x+9,o.y+25,20,5)}else{g.shadowColor='#ff557c';g.shadowBlur=15;g.fillStyle='#ff557c';roundRect(o.x,o.y,o.w,o.h,5);g.fill();g.shadowBlur=0;g.fillStyle='#ff9eb4';g.fillRect(o.x+5,o.y+5,o.w-10,5)}}
+// stars
+for(let s of stars){g.save();g.translate(s.x,s.y);g.rotate(frame*.04);g.shadowColor='#ffe66d';g.shadowBlur=20;g.fillStyle='#ffe66d';g.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,r=i%2?s.r*.45:s.r;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.restore()}
+// player
+if(invuln===0||Math.floor(invuln/6)%2===0){g.shadowColor='#55f3d0';g.shadowBlur=22;g.fillStyle='#55f3d0';roundRect(player.x,player.y,player.w,player.h,10);g.fill();g.shadowBlur=0;g.fillStyle='#15384a';g.fillRect(player.x+8,player.y+13,7,8);g.fillRect(player.x+23,player.y+13,7,8);g.fillStyle='#fff';g.fillRect(player.x+10,player.y+15,3,3);g.fillRect(player.x+25,player.y+15,3,3);g.fillStyle='#168d87';g.fillRect(player.x+8,player.y+34,22,7)}
+particles.forEach(p=>{g.globalAlpha=p.life/25;g.fillStyle=p.col;g.fillRect(p.x,p.y,5,5);g.globalAlpha=1});
+g.fillStyle='#dbe7ff';g.font='bold 16px system-ui';g.fillText('SPEED '+speed.toFixed(1),W-130,30)}
+function roundRect(x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r)}
+function loop(){update();draw();requestAnimationFrame(loop)}
+$('startBtn').onclick=reset;$('again').onclick=reset;$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶ Resume':'⏸ Pause'};
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup'].includes(e.key.toLowerCase())){e.preventDefault();jump()}if(e.key.toLowerCase()==='arrowleft'||e.key.toLowerCase()==='a')player.x=Math.max(35,player.x-20);if(e.key.toLowerCase()==='arrowright'||e.key.toLowerCase()==='d')player.x=Math.min(350,player.x+20)});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+$('jump').ontouchstart=e=>{e.preventDefault();jump()};$('jump').onclick=jump;
+$('left').onclick=()=>player.x=Math.max(35,player.x-35);$('right').onclick=()=>player.x=Math.min(350,player.x+35);
+loop();
+})();
+</script></body></html>
